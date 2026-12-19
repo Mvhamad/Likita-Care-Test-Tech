@@ -1,0 +1,96 @@
+<h1>Vue d'ensemble</h1>
+<p class="subtitle">
+  {{ kpis().total }} moniteur{{ kpis().total > 1 ? 's' : '' }} · les patients en alarme sont affichés en premier
+</p>
+
+@if (store.loadFailed() && !store.loaded()) {
+  <p class="incident" role="alert">Un incident est survenu, réessayez plus tard ou contactez le support.</p>
+}
+
+<section class="kpis" aria-label="Indicateurs">
+  <div class="kpi">
+    <span class="kpi-label">Moniteurs actifs</span>
+    <span class="kpi-value"><strong>{{ kpis().running }} / {{ kpis().total }}</strong> {{ kpis().stoppedText }}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Alarmes actives</span>
+    <span class="kpi-value" [class.alarm]="kpis().critical > 0">
+      <strong>{{ kpis().critical }}</strong> {{ kpis().criticalText }}
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Alertes techniques</span>
+    <span class="kpi-value" [class.technical]="kpis().technical > 0">
+      <strong>{{ kpis().technical }}</strong> {{ kpis().technicalText }}
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Dernière donnée reçue</span>
+    <span class="kpi-value" [class.stable]="!kpis().lastStale" [class.alarm]="kpis().lastStale">
+      <strong>{{ kpis().lastText }}</strong> {{ kpis().lostText }}
+    </span>
+  </div>
+</section>
+
+<div class="toolbar">
+  <div class="segmented" role="group" aria-label="Filtrer les moniteurs">
+    @for (f of filters(); track f.id) {
+      <button type="button" [class.active]="filter() === f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">
+        {{ f.label }} · {{ f.count }}
+      </button>
+    }
+  </div>
+  <label class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+    <input
+      type="search"
+      placeholder="Rechercher un lit ou un patient"
+      aria-label="Rechercher un lit ou un patient"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+    />
+  </label>
+  <label class="sort">
+    Trier par
+    <select [value]="sort()" (change)="setSort($any($event.target).value)">
+      <option value="severity">Gravité</option>
+      <option value="bed">Lit</option>
+    </select>
+  </label>
+</div>
+
+<div class="layout">
+  <section class="cards" aria-label="Moniteurs">
+    @for (monitor of cards(); track monitor.deviceId) {
+      <app-monitor-card [monitor]="monitor" [now]="store.now()" />
+    } @empty {
+      <p class="empty">{{ store.loaded() ? 'Aucun moniteur ne correspond.' : 'Chargement des moniteurs…' }}</p>
+    }
+  </section>
+
+  <aside class="alarms" aria-labelledby="alarms-title">
+    <h2 id="alarms-title">Alarmes en cours <span>{{ alarmItems().length }}</span></h2>
+    <ul aria-live="polite">
+      @for (item of alarmItems(); track item.alert.id) {
+        <li>
+          <a [routerLink]="['/patients', item.alert.deviceId]" [attr.data-severity]="item.alert.severity">
+            @if (item.alert.severity === 'critical') {
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 6v6m0 3v.01" /></svg>
+            } @else {
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0V7Zm6 10v5" /></svg>
+            }
+            <span class="alarm-text">
+              <strong>{{ item.title }}</strong>
+              <small>{{ item.detail }}</small>
+            </span>
+            <time>{{ item.duration }}</time>
+          </a>
+        </li>
+      } @empty {
+        <li class="none">Aucune alarme en cours</li>
+      }
+    </ul>
+    <p class="done">Terminées aujourd'hui : {{ store.clearedToday() }}</p>
+    <a class="history" routerLink="/alarmes">Voir l'historique des alarmes</a>
+  </aside>
+</div>

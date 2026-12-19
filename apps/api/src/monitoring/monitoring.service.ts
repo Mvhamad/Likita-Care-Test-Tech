@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -10,7 +11,8 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { connect, type MqttClient } from 'mqtt';
 import { randomUUID } from 'node:crypto';
-import { IsNull, Not, Repository } from 'typeorm';
+import { IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { Subject } from 'rxjs';
 import {
   topics,
   type AlertMessage,
@@ -29,11 +31,26 @@ const FLUSH_INTERVAL_MS = 1000;
 const MAX_BUFFERED_READINGS = 7500;
 const ONLINE_WITHIN_MS = 2000;
 const SYNC_INTERVAL_MS = 30_000;
+const CONFIRM_TIMEOUT_MS = 3000;
+const CONFIRM_POLL_MS = 50;
 
-interface LatestVitals {
+const HISTORY_MS = 60_000;
+
+/** Live state of one monitor, kept in memory for the screens. */
+interface LiveMonitor {
   message: VitalsMessage;
-  receivedAt: Date;
+  receivedAt: number;
+  /** Last time each parameter had a value (null = never since the API started). */
+  spo2At: number | null;
+  temperatureAt: number | null;
+  /** Messages missing from the sequence since the API started. */
+  lost: number;
+  /** Last minute of readings, for the sparklines. */
+  history: { t: number; spo2: number | null; temperature: number | null }[];
 }
+
+/** Server-sent events: each vitals message, and 'changed' when alarms or monitor state change. */
+export type StreamEvent = { type: 'vitals'; data: VitalsMessage } | { type: 'changed'; data: '' };
 
 @Injectable()
 export class MonitoringService implements OnModuleInit, OnModuleDestroy {
@@ -49,7 +66,9 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     string,
     { patientId: string; scenario?: ScenarioName; saved: Promise<void> }
   >();
-  private readonly latest = new Map<string, LatestVitals>();
+  private readonly live = new Map<string, LiveMonitor>();
+  private readonly events = new Subject<StreamEvent>();
+  readonly events$ = this.events.asObservable();
 
   constructor(
     private readonly config: ConfigService,
@@ -93,7 +112,10 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     }
     try {
       if (topic.endsWith('/vitals') && isVitals(message)) await this.saveVitals(message);
-      else if (topic.endsWith('/alerts') && isAlert(message)) await this.saveAlert(message);
+      else if (topic.endsWith('/alerts') && isAlert(message)) {
+        await this.saveAlert(message);
+        this.changed();
+      }
       else this.logger.warn(`Ignored malformed message on ${topic}`);
     } catch (err) {
       this.logger.error(`Could not save message from ${topic}`, (err as Error).stack);
@@ -101,7 +123,28 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async saveVitals(m: VitalsMessage): Promise<void> {
-    this.latest.set(m.deviceId, { message: m, receivedAt: new Date() });
+    const prev = this.live.get(m.deviceId);
+    // QoS 1 can deliver a message twice, even after newer ones: drop anything not newer than the last.
+    // A simulator restart lowers the sequence but not the timestamp, so it still passes.
+    if (prev && m.sequence <= prev.message.sequence && Date.parse(m.timestamp) <= Date.parse(prev.message.timestamp)) {
+      return;
+    }
+    const now = Date.now();
+    // A lower sequence means the simulator restarted: not a loss.
+    const gap = prev ? Math.max(0, m.sequence - prev.message.sequence - 1) : 0;
+    const history = prev?.history ?? [];
+    const t = Date.parse(m.timestamp);
+    history.push({ t, spo2: m.spo2?.value ?? null, temperature: m.temperature?.value ?? null });
+    while (history[0].t < t - HISTORY_MS) history.shift();
+    this.live.set(m.deviceId, {
+      message: m,
+      receivedAt: now,
+      spo2At: m.spo2 ? now : (prev?.spo2At ?? null),
+      temperatureAt: m.temperature ? now : (prev?.temperatureAt ?? null),
+      lost: (prev?.lost ?? 0) + gap,
+      history,
+    });
+    this.events.next({ type: 'vitals', data: m });
     await this.saveMonitor(m.deviceId, m.patientId, m.scenario);
     if (this.buffer.length >= MAX_BUFFERED_READINGS) {
       this.buffer.shift();
@@ -181,15 +224,8 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     this.syncing = true;
     const startedAt = new Date();
     try {
-      const url = this.config.get<string>('SIMULATOR_HTTP_URL') ?? 'http://localhost:8080';
-      const res = await fetch(`${url}/monitors`, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) throw new Error(`GET /monitors returned ${res.status}`);
-      const states: unknown = await res.json();
-      if (!Array.isArray(states)) throw new Error('GET /monitors did not return a list');
-      for (const state of states) {
-        if (isMonitorState(state)) await this.saveMonitorState(state, startedAt);
-        else this.logger.warn('Ignored malformed monitor state');
-      }
+      for (const state of await this.fetchStates()) await this.saveMonitorState(state, startedAt);
+      this.changed();
     } catch (err) {
       this.logger.warn(`Could not load the monitor state: ${(err as Error).message}`);
     } finally {
@@ -197,10 +233,24 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** GET /monitors of the simulator, keeping only well-formed entries. */
+  private async fetchStates(): Promise<MonitorState[]> {
+    const url = this.config.get<string>('SIMULATOR_HTTP_URL') ?? 'http://localhost:8080';
+    const res = await fetch(`${url}/monitors`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`GET /monitors returned ${res.status}`);
+    const states: unknown = await res.json();
+    if (!Array.isArray(states)) throw new Error('GET /monitors did not return a list');
+    const valid = states.filter(isMonitorState);
+    if (valid.length < states.length) this.logger.warn('Ignored malformed monitor state');
+    return valid;
+  }
+
   private async saveMonitorState(s: MonitorState, fetchedAt: Date): Promise<void> {
     await this.saveMonitor(s.deviceId, s.patientId, s.scenario);
+    const current = await this.monitors.findOneBy({ id: s.deviceId });
     await this.monitors.update(s.deviceId, {
       running: s.running,
+      stoppedAt: s.running ? null : (current?.stoppedAt ?? fetchedAt),
       spo2Enabled: s.enabled.spo2,
       temperatureEnabled: s.enabled.temperature,
       thresholds: s.thresholds,
@@ -223,7 +273,7 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
       const threshold = technical
         ? null
         : (s.thresholds.find((t) => t.parameter === parameter && t.operator === kind)?.value ?? null);
-      const latest = this.latest.get(s.deviceId)?.message[parameter];
+      const latest = this.live.get(s.deviceId)?.message[parameter];
       await this.alerts.insert({
         id: randomUUID(), // the monitor state does not give the alertId
         deviceId: s.deviceId,
@@ -262,45 +312,108 @@ export class MonitoringService implements OnModuleInit, OnModuleDestroy {
     }
     if (!this.client?.connected) throw new ServiceUnavailableException('MQTT broker unavailable');
     const topic = target === 'all' ? topics.broadcastCommands : topics.commands(target);
+    const sentAt = new Date();
     await this.client.publishAsync(topic, JSON.stringify(command), { qos: 1 });
-    await this.commands.insert({ target, payload: command });
-    // Save the new settings once the simulator has applied the command.
-    setTimeout(() => void this.syncFromSimulator(), 1000).unref();
+    const { identifiers } = await this.commands.insert({ target, payload: command, sentAt });
+    this.changed();
+    void this.confirmCommand(identifiers[0].id as string, target, command);
+  }
+
+  /**
+   * The simulator does not acknowledge commands: watch its state until the command shows,
+   * record when it did, then save the new settings.
+   */
+  private async confirmCommand(id: string, target: string, command: Command): Promise<void> {
+    const deadline = Date.now() + CONFIRM_TIMEOUT_MS;
+    try {
+      while (Date.now() < deadline) {
+        const states = (await this.fetchStates()).filter((s) => target === 'all' || s.deviceId === target);
+        if (states.length > 0 && states.every((s) => isApplied(s, command))) {
+          await this.commands.update(id, { confirmedAt: new Date() });
+          break;
+        }
+        await new Promise((r) => setTimeout(r, CONFIRM_POLL_MS));
+      }
+    } catch (err) {
+      this.logger.warn(`Could not confirm command ${id}: ${(err as Error).message}`);
+    }
+    await this.syncFromSimulator();
+  }
+
+  async acknowledge(alertId: string, by: string, reason: string | null): Promise<void> {
+    const { affected } = await this.alerts.update(
+      { id: alertId, acknowledgedAt: IsNull() },
+      { acknowledgedAt: new Date(), acknowledgedBy: by, acknowledgeReason: reason || null },
+    );
+    if (!affected) {
+      if (await this.alerts.existsBy({ id: alertId })) throw new ConflictException('Alarm already acknowledged');
+      throw new NotFoundException('Unknown alarm');
+    }
+    this.changed();
+  }
+
+  private changed(): void {
+    this.events.next({ type: 'changed', data: '' });
   }
 
   async overview() {
-    const [monitors, activeAlerts] = await Promise.all([
-      this.monitors.find({ order: { id: 'ASC' } }),
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const [monitors, activeAlerts, clearedToday, pending] = await Promise.all([
+      this.monitors.find({ relations: { patient: true }, order: { id: 'ASC' } }),
       this.alerts.find({ where: { clearedAt: IsNull() }, order: { raisedAt: 'DESC' } }),
+      this.alerts.countBy({ clearedAt: MoreThanOrEqual(startOfDay) }),
+      // Commands still being confirmed (see confirmCommand).
+      this.commands.findBy({ confirmedAt: IsNull(), sentAt: MoreThanOrEqual(new Date(Date.now() - CONFIRM_TIMEOUT_MS)) }),
     ]);
     const now = Date.now();
-    return monitors.map((m) => {
-      const latest = this.latest.get(m.id);
-      return {
-        deviceId: m.id,
-        patientId: m.patientId,
-        scenario: m.scenario,
-        running: m.running,
-        enabled: { spo2: m.spo2Enabled, temperature: m.temperatureEnabled },
-        thresholds: m.thresholds,
-        syncedAt: m.syncedAt,
-        online: !!latest && now - latest.receivedAt.getTime() < ONLINE_WITHIN_MS,
-        lastVitals: latest
-          ? {
-              sequence: latest.message.sequence,
-              timestamp: latest.message.timestamp,
-              spo2: latest.message.spo2?.value ?? null,
-              temperature: latest.message.temperature?.value ?? null,
-            }
-          : null,
-        activeAlerts: activeAlerts.filter((a) => a.deviceId === m.id),
-      };
-    });
+    const at = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString() : null);
+    return {
+      serverTime: new Date(now).toISOString(),
+      clearedToday,
+      monitors: monitors.map((m) => {
+        const live = this.live.get(m.id);
+        return {
+          deviceId: m.id,
+          patientId: m.patientId,
+          patient: {
+            ageYears: m.patient?.ageYears ?? null,
+            gestationalWeeks: m.patient?.gestationalWeeks ?? null,
+            gravida: m.patient?.gravida ?? null,
+            para: m.patient?.para ?? null,
+            admittedAt: m.patient?.admittedAt ?? null,
+            midwife: m.patient?.midwife ?? null,
+          },
+          scenario: m.scenario,
+          running: m.running,
+          stoppedAt: m.stoppedAt,
+          enabled: { spo2: m.spo2Enabled, temperature: m.temperatureEnabled },
+          thresholds: m.thresholds,
+          syncedAt: m.syncedAt,
+          pendingCommand: pending.some((c) => c.target === m.id || c.target === 'all'),
+          online: !!live && now - live.receivedAt < ONLINE_WITHIN_MS,
+          receivedAt: at(live?.receivedAt),
+          spo2At: at(live?.spo2At),
+          temperatureAt: at(live?.temperatureAt),
+          lostMessages: live?.lost ?? 0,
+          lastVitals: live
+            ? {
+                sequence: live.message.sequence,
+                timestamp: live.message.timestamp,
+                spo2: live.message.spo2?.value ?? null,
+                temperature: live.message.temperature?.value ?? null,
+              }
+            : null,
+          history: live?.history ?? [],
+          activeAlerts: activeAlerts.filter((a) => a.deviceId === m.id),
+        };
+      }),
+    };
   }
 }
 
 /** One entry of the simulator GET /monitors response. */
-interface MonitorState {
+export interface MonitorState {
   deviceId: string;
   patientId: string;
   running: boolean;
@@ -309,6 +422,25 @@ interface MonitorState {
   thresholds: Threshold[];
   /** e.g. "spo2:lt" for a threshold alarm, "spo2:sensor" for a disconnected probe */
   activeAlarms: string[];
+}
+
+/** True when the monitor state shows the effect of the command. */
+export function isApplied(s: MonitorState, c: Command): boolean {
+  const has = (p: Parameter, o: Operator) => s.thresholds.find((t) => t.parameter === p && t.operator === o);
+  switch (c.command) {
+    case 'start':
+      return s.running;
+    case 'stop':
+      return !s.running;
+    case 'set-scenario':
+      return s.scenario === c.scenario;
+    case 'set-parameters':
+      return (c.spo2 === undefined || s.enabled.spo2 === c.spo2) && (c.temperature === undefined || s.enabled.temperature === c.temperature);
+    case 'set-threshold':
+      return has(c.parameter, c.operator)?.value === c.value;
+    case 'remove-threshold':
+      return !has(c.parameter, c.operator);
+  }
 }
 
 const ALARM_KEY = /^(spo2|temperature):(lt|gt|sensor)$/;

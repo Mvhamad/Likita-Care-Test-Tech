@@ -17,6 +17,28 @@ export class Patient {
   @PrimaryColumn()
   id: string;
 
+  // Not sent by the simulator: filled in by the care team (null = not shown).
+  @Column({ type: 'smallint', nullable: true })
+  ageYears: number | null;
+
+  /** Weeks of amenorrhea (SA). */
+  @Column({ type: 'smallint', nullable: true })
+  gestationalWeeks: number | null;
+
+  /** Number of pregnancies (G) and births (P), shown as G2P1. */
+  @Column({ type: 'smallint', nullable: true })
+  gravida: number | null;
+
+  @Column({ type: 'smallint', nullable: true })
+  para: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  admittedAt: Date | null;
+
+  /** Midwife in charge, e.g. "H. Issa". */
+  @Column({ type: 'varchar', nullable: true })
+  midwife: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   firstSeenAt: Date;
 }
@@ -54,6 +76,10 @@ export class Monitor {
 
   @Column({ type: 'timestamptz', nullable: true })
   syncedAt: Date | null;
+
+  /** When the monitor was found stopped; null while it runs. */
+  @Column({ type: 'timestamptz', nullable: true })
+  stoppedAt: Date | null;
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
@@ -138,9 +164,20 @@ export class Alert {
 
   @CreateDateColumn({ type: 'timestamptz' })
   receivedAt: Date;
+
+  /** Set when a caregiver acknowledges the alarm. */
+  @Column({ type: 'timestamptz', nullable: true })
+  acknowledgedAt: Date | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  acknowledgedBy: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  acknowledgeReason: string | null;
 }
 
 @Entity('command_log')
+@Index(['target', 'sentAt'])
 export class CommandLog {
   @PrimaryGeneratedColumn('identity', { type: 'bigint' })
   id: string;
@@ -154,6 +191,10 @@ export class CommandLog {
 
   @CreateDateColumn({ type: 'timestamptz' })
   sentAt: Date;
+
+  /** When the simulator state showed the command applied; null if it never did (within 3 s). */
+  @Column({ type: 'timestamptz', nullable: true })
+  confirmedAt: Date | null;
 }
 
 // pg returns numeric columns as strings.

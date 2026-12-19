@@ -1,0 +1,53 @@
+<a class="card" [routerLink]="['/patients', monitor().deviceId]" [attr.data-status]="status()">
+  @if (banner(); as text) {
+    <div class="banner">
+      @if (status() === 'alarm') {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 6v6m0 3v.01" /></svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0V7Zm6 10v5" /></svg>
+      }
+      <span>{{ text }}</span>
+    </div>
+  }
+
+  <div class="body">
+    <header>
+      <div>
+        <h3>Lit {{ bed() }}</h3>
+        <p class="meta">{{ monitor().patientId }} · {{ monitor().deviceId }}</p>
+        @if (patientLine()) {
+          <p class="meta">{{ patientLine() }}</p>
+        }
+      </div>
+      <span class="badge"><span class="dot"></span>{{ statusLabel() }}</span>
+    </header>
+
+    <div class="tiles">
+      @for (tile of tiles(); track tile.parameter) {
+        <div class="tile" [attr.data-parameter]="tile.parameter" [class.alarmed]="tile.alarmed">
+          <span class="label">{{ tile.label }}</span>
+          <span class="reading" [class.missing]="tile.missing">
+            <span class="vital-value">{{ tile.text }}</span>
+            <span class="unit">{{ tile.unit }}</span>
+          </span>
+        </div>
+      }
+    </div>
+
+    @if (monitor().running) {
+      <div class="trends">
+        @for (trend of trends(); track trend.parameter) {
+          <span>{{ trend.label }}</span>
+          <app-sparkline
+            [history]="monitor().history"
+            [parameter]="trend.parameter"
+            [threshold]="trend.threshold"
+            [color]="trend.color"
+          />
+        }
+      </div>
+    }
+
+    <p class="footer">{{ footer() }}</p>
+  </div>
+</a>

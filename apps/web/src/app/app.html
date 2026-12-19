@@ -1,6 +1,27 @@
 <header class="topbar">
-  <h1>Surveillance des patients</h1>
+  <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-8 6 16 3-8h4" /></svg>
+  <div class="brand">
+    <span class="title">Plateforme de surveillance</span>
+    <span class="unit">Maternité · Salle de travail</span>
+  </div>
+  <app-sound-control />
+  <span class="live" [class.offline]="!store.connected()" role="status">
+    <span class="dot"></span>{{ store.connected() ? 'Live · connecté' : 'Hors ligne · reconnexion…' }}
+  </span>
+  <time class="clock">{{ clock() }}</time>
 </header>
+
+<nav class="tabs" aria-label="Navigation principale">
+  <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Vue d'ensemble</a>
+  <a routerLink="/patients" routerLinkActive="active">Détail patient</a>
+  <a routerLink="/alarmes" routerLinkActive="active">
+    Alarmes et seuils
+    @if (store.criticalCount() > 0) {
+      <span class="count" [attr.aria-label]="store.criticalCount() + ' alarmes critiques'">{{ store.criticalCount() }}</span>
+    }
+  </a>
+</nav>
+
 <main class="content">
   <router-outlet />
 </main>

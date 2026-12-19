@@ -1,0 +1,150 @@
+@use 'tokens' as t;
+
+.card {
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-md;
+  box-shadow: t.$shadow-card;
+}
+
+header {
+  display: flex;
+  gap: t.$space-4;
+  align-items: center;
+  justify-content: space-between;
+  padding: t.$space-4 t.$space-6;
+  h2 {
+    margin: 0;
+    font-size: t.$font-size-xl;
+  }
+  p {
+    margin: t.$space-1 0 0;
+    font-size: t.$font-size-md;
+    color: t.$color-text-muted;
+  }
+}
+
+.error {
+  margin: 0 t.$space-6 t.$space-4;
+  padding: t.$space-3 t.$space-4;
+  color: var(--color-alarm);
+  background: var(--color-alarm-soft);
+  border-radius: t.$radius-sm;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: t.$font-size-lg;
+}
+thead th {
+  padding: t.$space-4 t.$space-6;
+  font-weight: t.$font-weight-semibold;
+  color: t.$color-text-muted;
+  text-align: left;
+  background: #f8fafc;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+tbody th {
+  font-weight: t.$font-weight-regular;
+  text-align: left;
+}
+tbody th,
+td {
+  padding: t.$space-3 t.$space-6;
+  border-bottom: 1px solid var(--color-border);
+}
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+tr.editing {
+  background: var(--color-primary-soft);
+}
+
+.box {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-sm;
+  &.input:focus-within {
+    outline: 2px solid var(--color-primary);
+  }
+  input {
+    width: 3.2em;
+    padding: 0;
+    font: inherit;
+    text-align: right;
+    border: 0;
+    outline: none;
+  }
+}
+
+td {
+  color: t.$color-text-muted;
+  &.yes {
+    color: var(--color-stable);
+  }
+  label {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    color: t.$color-text;
+    cursor: pointer;
+  }
+  input[type='checkbox'] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-primary);
+  }
+}
+
+.pill {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 12px;
+  font-weight: t.$font-weight-semibold;
+  white-space: nowrap;
+  border-radius: t.$radius-pill;
+  .dot {
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 50%;
+  }
+  &[data-tone='on'] {
+    color: var(--color-stable);
+    background: var(--color-stable-soft);
+  }
+  &[data-tone='pending'] {
+    color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+  &[data-tone='off'] {
+    color: t.$color-text-muted;
+    background: var(--color-stopped-soft);
+  }
+}
+
+.action {
+  text-align: right;
+  white-space: nowrap;
+  .btn + .btn {
+    margin-left: t.$space-2;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

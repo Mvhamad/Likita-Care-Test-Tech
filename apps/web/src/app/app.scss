@@ -1,14 +1,101 @@
+@use 'tokens' as t;
+
 :host {
   display: block;
   min-height: 100vh;
-  font-family: system-ui, sans-serif;
-  background: #f5f7fa;
-  color: #1f2933;
 }
+
 .topbar {
-  padding: 1rem 1.5rem;
-  background: #0b4f6c;
+  display: flex;
+  gap: t.$space-4;
+  align-items: center;
+  padding: t.$space-4 t.$space-8 t.$space-4 40px;
   color: #fff;
-  h1 { margin: 0; font-size: 1.25rem; }
+  background: var(--color-navy);
 }
-.content { padding: 1.5rem; }
+.logo {
+  width: 28px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  .title {
+    font-size: t.$font-size-xl;
+    font-weight: t.$font-weight-semibold;
+  }
+  .unit {
+    font-size: t.$font-size-md;
+    opacity: 0.75;
+  }
+}
+app-sound-control {
+  margin-left: auto;
+}
+
+.live {
+  display: inline-flex;
+  gap: t.$space-2;
+  align-items: center;
+  padding: 6px 14px;
+  margin-left: t.$space-4;
+  font-size: t.$font-size-lg;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: t.$radius-pill;
+  .dot {
+    width: 9px;
+    height: 9px;
+    background: #2fbf71;
+    border-radius: 50%;
+  }
+  &.offline .dot {
+    background: var(--color-technical);
+  }
+}
+.clock {
+  margin-left: t.$space-4;
+  font-size: t.$font-size-lg;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs {
+  display: flex;
+  gap: t.$space-8;
+  padding: 0 40px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  a {
+    display: inline-flex;
+    gap: t.$space-2;
+    align-items: center;
+    padding: 18px 0 14px;
+    font-size: t.$font-size-lg;
+    color: t.$color-text-muted;
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+    &.active {
+      font-weight: t.$font-weight-semibold;
+      color: var(--color-primary);
+      border-color: var(--color-primary);
+    }
+  }
+  .count {
+    min-width: 20px;
+    padding: 0 6px;
+    font-size: t.$font-size-xs;
+    font-weight: t.$font-weight-bold;
+    line-height: 20px;
+    color: #fff;
+    text-align: center;
+    background: var(--color-alarm);
+    border-radius: t.$radius-pill;
+  }
+}
+
+.content {
+  padding: t.$space-8 40px;
+}

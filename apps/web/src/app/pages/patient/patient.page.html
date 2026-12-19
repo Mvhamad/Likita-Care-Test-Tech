@@ -1,0 +1,107 @@
+<a class="back" routerLink="/">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+  Vue d'ensemble
+</a>
+
+@if (header(); as h) {
+  <section class="patient">
+    <span class="avatar" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+    </span>
+    <div class="identity">
+      <h1>
+        {{ h.title }}
+        <span class="badge" [attr.data-status]="h.status"><span class="dot"></span>{{ h.statusLabel }}</span>
+      </h1>
+      <p>{{ h.patient }}</p>
+    </div>
+    <dl class="facts">
+      @if (h.midwife) {
+        <div><dt>Sage-femme</dt><dd>{{ h.midwife }}</dd></div>
+      }
+      <div><dt>Moniteur</dt><dd>{{ monitor()!.deviceId }}</dd></div>
+      <div><dt>Scénario</dt><dd>{{ h.scenario }}</dd></div>
+      <div><dt>Dernière donnée</dt><dd>{{ h.lastData }}</dd></div>
+    </dl>
+    <button type="button" class="btn btn-outline" (click)="toggleSending()">
+      {{ monitor()!.running ? "Arrêter l'envoi" : "Reprendre l'envoi" }}
+    </button>
+  </section>
+
+  @for (b of banners(); track b.alert.id) {
+    <section class="banner" [class.technical]="!b.critical" role="alert">
+      @if (b.critical) {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 6v6m0 3v.01" /></svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0V7Zm6 10v5" /></svg>
+      }
+      <div>
+        <strong>{{ b.title }}</strong>
+        <span>{{ b.detail }}</span>
+      </div>
+      @if (b.alert.acknowledgedAt === null) {
+        <button type="button" class="btn btn-outline" (click)="openAck(b.alert)">Acquitter</button>
+      }
+    </section>
+  }
+
+  @if (actionError() ?? (loadFailed() ? 'Un incident est survenu, réessayez plus tard ou contactez le support.' : null); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <div class="controls">
+    <span class="label">Période</span>
+    <div class="segmented" role="group" aria-label="Période affichée">
+      @for (p of periods; track p.minutes) {
+        <button type="button" [class.active]="minutes() === p.minutes" [attr.aria-pressed]="minutes() === p.minutes" (click)="setPeriod(p.minutes)">
+          {{ p.label }}
+        </button>
+      }
+    </div>
+    <label><input type="checkbox" [checked]="follow()" (change)="setFollow($any($event.target).checked)" /> Suivre en direct</label>
+    <label><input type="checkbox" [checked]="showMarkers()" (change)="showMarkers.set($any($event.target).checked)" /> Marqueurs d'alarme</label>
+    <label><input type="checkbox" [checked]="showNormal()" (change)="showNormal.set($any($event.target).checked)" /> Zone normale</label>
+    <span class="hint">Survolez une courbe pour lire une valeur précise</span>
+  </div>
+
+  <div class="layout">
+    <div class="charts">
+      @for (c of charts(); track c.parameter) {
+        <app-vital-chart
+          [parameter]="c.parameter"
+          [points]="points()"
+          [from]="from()"
+          [to]="to()"
+          [thresholds]="c.thresholds"
+          [applied]="c.applied"
+          [alarms]="c.alarms"
+          [current]="c.current"
+          [stats]="c.stats"
+          [periodLabel]="periodLabel()"
+          [live]="follow()"
+          [showMarkers]="showMarkers()"
+          [showNormal]="showNormal()"
+          [alarmed]="c.alarmed"
+          [(hover)]="hover"
+        />
+      }
+    </div>
+    <aside class="side">
+      <app-thresholds-panel
+        [applied]="applied()"
+        [(draft)]="draft"
+        [busy]="applying()"
+        (apply)="applyThresholds()"
+      />
+      <app-event-journal [history]="history()" [from]="from()" [now]="store.now()" [periodLabel]="periodLabel()" />
+    </aside>
+  </div>
+
+  <app-alarm-timeline [history]="history()" [now]="store.now()" />
+} @else if (store.loaded() && deviceId()) {
+  <p class="empty">Moniteur {{ deviceId() }} introuvable. <a routerLink="/">Retour à la vue d'ensemble</a></p>
+} @else {
+  <p class="empty">Chargement…</p>
+}
+
+<app-ack-dialog (acknowledged)="onAcknowledged()" />

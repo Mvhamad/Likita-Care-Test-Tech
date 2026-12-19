@@ -1,4 +1,4 @@
-import { MonitoringService } from './monitoring.service.js';
+import { MonitoringService, isApplied } from './monitoring.service.js';
 
 // Fake repositories that record what would be written.
 function setup(alertUpdateAffected = 0, activeAlerts: unknown[] = []) {
@@ -6,11 +6,18 @@ function setup(alertUpdateAffected = 0, activeAlerts: unknown[] = []) {
   const updated: { name: string; where: unknown; set: unknown }[] = [];
   const repo = (name: string) => ({
     createQueryBuilder: () => {
+      // Behaves like a primary key on `id`: with orIgnore, a row whose id exists is skipped.
+      let row: { id?: unknown } = {};
+      let ignore = false;
       const qb = {
         insert: () => qb,
-        values: (v: unknown) => (written[name].push(v), qb),
-        orIgnore: () => qb,
-        execute: async () => undefined,
+        values: (v: { id?: unknown }) => ((row = v), qb),
+        orIgnore: () => ((ignore = true), qb),
+        execute: async () => {
+          const exists = row.id !== undefined && written[name].some((r) => (r as { id?: unknown }).id === row.id);
+          if (exists && !ignore) throw new Error('duplicate key');
+          if (!exists) written[name].push(row);
+        },
       };
       return qb;
     },
@@ -21,6 +28,7 @@ function setup(alertUpdateAffected = 0, activeAlerts: unknown[] = []) {
     },
     insert: async (rows: unknown) => void written[name].push(...[rows].flat()),
     findBy: async () => activeAlerts,
+    findOneBy: async () => null,
   });
   const service = new MonitoringService(
     { get: () => undefined } as any,
@@ -73,6 +81,28 @@ describe('MonitoringService', () => {
       { sequence: 7, spo2: 95, temperature: null },
       { sequence: 8 },
     ]);
+  });
+
+  it('stores a message received twice only once', async () => {
+    const { service, written } = setup();
+    await send(service, 'monitors/MON-002/vitals', vitals);
+    await send(service, 'monitors/MON-002/vitals', vitals); // redelivered right away
+    await send(service, 'monitors/MON-002/vitals', { ...vitals, sequence: 8, timestamp: '2026-12-08T13:38:42.844Z' });
+    await send(service, 'monitors/MON-002/vitals', vitals); // redelivered after a newer one
+    const raised = { ...cleared, state: 'raised', value: 88, timestamp: '2026-12-08T13:38:44.000Z' };
+    await send(service, 'monitors/MON-002/alerts', raised);
+    await send(service, 'monitors/MON-002/alerts', raised);
+    await service.flush();
+    expect(written.vitals.map((v) => (v as { sequence: number }).sequence)).toEqual([7, 8]);
+    expect(written.alert).toHaveLength(1);
+  });
+
+  it('keeps readings after a simulator restart resets the sequence', async () => {
+    const { service, written } = setup();
+    await send(service, 'monitors/MON-002/vitals', { ...vitals, sequence: 500 });
+    await send(service, 'monitors/MON-002/vitals', { ...vitals, sequence: 1, timestamp: '2026-12-08T13:40:00.000Z' });
+    await service.flush();
+    expect(written.vitals).toHaveLength(2);
   });
 
   it('keeps a cleared alarm whose raised message was missed', async () => {
@@ -133,5 +163,25 @@ describe('MonitoringService.syncFromSimulator', () => {
     });
     await service.syncFromSimulator();
     expect(Object.values(written).flat()).toHaveLength(0);
+  });
+});
+
+describe('isApplied', () => {
+  const state = {
+    deviceId: 'MON-001',
+    patientId: 'PAT-0001',
+    running: true,
+    scenario: 'normal' as const,
+    enabled: { spo2: true, temperature: false },
+    thresholds: [{ parameter: 'spo2' as const, operator: 'lt' as const, value: 90 }],
+    activeAlarms: [],
+  };
+
+  it('compares the monitor state with the command', () => {
+    expect(isApplied(state, { command: 'set-threshold', parameter: 'spo2', operator: 'lt', value: 90 })).toBe(true);
+    expect(isApplied(state, { command: 'set-threshold', parameter: 'spo2', operator: 'lt', value: 92 })).toBe(false);
+    expect(isApplied(state, { command: 'remove-threshold', parameter: 'temperature', operator: 'gt' })).toBe(true);
+    expect(isApplied(state, { command: 'stop' })).toBe(false);
+    expect(isApplied(state, { command: 'set-parameters', temperature: false })).toBe(true);
   });
 });

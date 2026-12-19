@@ -1,0 +1,90 @@
+<header class="title">
+  <div>
+    <h1>Alarmes et seuils</h1>
+    <p>Historique enregistré · chaque alarme a un début, une fin et une durée</p>
+  </div>
+  <a class="btn btn-outline" [href]="csvUrl()" download>Exporter (CSV)</a>
+</header>
+
+<div class="toolbar">
+  <div class="chips" role="group" aria-label="Filtrer les alarmes">
+    @for (f of filters(); track f.id) {
+      <button type="button" [class.active]="filter() === f.id" [attr.aria-pressed]="filter() === f.id" (click)="setFilter(f.id)">
+        {{ f.label }} · {{ f.count }}
+      </button>
+    }
+  </div>
+  <select aria-label="Moniteur" [value]="deviceId() ?? ''" (change)="setDevice($any($event.target).value)">
+    <option value="">Moniteur : tous</option>
+    @for (m of monitorOptions(); track m.id) {
+      <option [value]="m.id">Moniteur : {{ m.label }}</option>
+    }
+  </select>
+  <select aria-label="Période" [value]="period()" (change)="setPeriod($any($event.target).value)">
+    @for (p of periods; track p.id) {
+      <option [value]="p.id">Période : {{ p.label }}</option>
+    }
+  </select>
+</div>
+
+@if (loadFailed()) {
+  <p class="error" role="alert">Un incident est survenu, réessayez plus tard ou contactez le support.</p>
+}
+
+<section class="card">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">État</th>
+        <th scope="col">Début</th>
+        <th scope="col">Moniteur · patient</th>
+        <th scope="col">Paramètre</th>
+        <th scope="col">Valeur</th>
+        <th scope="col">Seuil</th>
+        <th scope="col">Durée</th>
+        <th scope="col">Acquittée par</th>
+        <th scope="col"><span class="visually-hidden">Action</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.alert.id) {
+        <tr [attr.data-tone]="row.tone">
+          <td><span class="pill" [attr.data-tone]="row.tone"><span class="dot"></span>{{ row.state }}</span></td>
+          <td class="num" [title]="row.startTitle">{{ row.start }}</td>
+          <td>{{ row.who }}</td>
+          <td>{{ row.parameter }}</td>
+          <td class="num">{{ row.value }}</td>
+          <td>{{ row.threshold }}</td>
+          <td class="num">{{ row.duration }}</td>
+          <td>{{ row.acknowledged }}</td>
+          <td class="action">
+            @if (row.canAcknowledge) {
+              <button type="button" class="btn" [class.btn-danger]="!row.technical" [class.btn-outline]="row.technical" (click)="acknowledge(row)">
+                Acquitter
+              </button>
+            } @else {
+              <a [routerLink]="['/patients', row.alert.deviceId]">Détail</a>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="9" class="empty">{{ result() ? 'Aucune alarme pour ces filtres.' : 'Chargement…' }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <footer>
+    <span>{{ result()?.total ?? 0 }} alarme{{ (result()?.total ?? 0) > 1 ? 's' : '' }} · page {{ page() }} sur {{ pages() }}</span>
+    @if (pages() > 1) {
+      <span class="pager">
+        <button type="button" class="btn btn-outline" [disabled]="page() === 1" (click)="page.set(page() - 1)">Précédente</button>
+        <button type="button" class="btn btn-outline" [disabled]="page() === pages()" (click)="page.set(page() + 1)">Suivante</button>
+      </span>
+    }
+  </footer>
+</section>
+
+<app-monitor-settings />
+
+<app-ack-dialog (acknowledged)="reload()" />

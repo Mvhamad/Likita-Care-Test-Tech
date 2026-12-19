@@ -1,0 +1,83 @@
+<section class="card" aria-labelledby="settings-title">
+  <header>
+    <div>
+      <h2 id="settings-title">Seuils et envoi par moniteur</h2>
+      <p>Une modification envoie une commande au moniteur ; la ligne affiche « En attente » jusqu'à confirmation.</p>
+    </div>
+    <button type="button" class="btn btn-outline" [disabled]="editing() !== null" (click)="edit('all')">Appliquer à tous</button>
+  </header>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Moniteur · patient</th>
+        @for (c of columns; track c.key) {
+          <th scope="col">{{ c.label }}</th>
+        }
+        <th scope="col">SpO2 envoyée</th>
+        <th scope="col">Temp. envoyée</th>
+        <th scope="col">Envoi</th>
+        <th scope="col"><span class="visually-hidden">Action</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (editing() === 'all') {
+        <ng-container *ngTemplateOutlet="editor; context: { label: 'Tous les moniteurs', all: true }" />
+      }
+      @for (row of rows(); track row.monitor.deviceId) {
+        @if (editing() === row.monitor.deviceId) {
+          <ng-container *ngTemplateOutlet="editor; context: { label: row.label, all: false }" />
+        } @else {
+          <tr>
+            <th scope="row">{{ row.label }}</th>
+            @for (value of row.thresholds; track $index) {
+              <td><span class="box">{{ value }}</span></td>
+            }
+            <td [class.yes]="row.monitor.spo2Enabled">{{ row.monitor.spo2Enabled ? 'Oui' : 'Non' }}</td>
+            <td [class.yes]="row.monitor.temperatureEnabled">{{ row.monitor.temperatureEnabled ? 'Oui' : 'Non' }}</td>
+            <td><span class="pill" [attr.data-tone]="row.sending.tone"><span class="dot"></span>{{ row.sending.label }}</span></td>
+            <td class="action">
+              @if (row.monitor.running) {
+                <button type="button" class="btn btn-outline" [disabled]="editing() !== null || busy()" (click)="edit(row.monitor.deviceId)">Modifier</button>
+              } @else {
+                <button type="button" class="btn btn-primary" [disabled]="editing() !== null || busy()" (click)="start(row.monitor)">Démarrer</button>
+              }
+            </td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</section>
+
+<ng-template #editor let-label="label" let-all="all">
+  @if (draft(); as d) {
+    <tr class="editing">
+      <th scope="row">{{ label }}</th>
+      @for (c of columns; track c.key) {
+        <td>
+          <span class="box input">
+            <input type="text" inputmode="decimal" placeholder="aucun" [attr.aria-label]="c.label"
+              [value]="d[c.key]" (input)="update(c.key, $any($event.target).value)" />
+            {{ c.parameter === 'spo2' ? '%' : '°C' }}
+          </span>
+        </td>
+      }
+      <td><label><input type="checkbox" [checked]="d.spo2On" (change)="update('spo2On', $any($event.target).checked)" /> Oui</label></td>
+      <td><label><input type="checkbox" [checked]="d.temperatureOn" (change)="update('temperatureOn', $any($event.target).checked)" /> Oui</label></td>
+      <td>
+        @if (!all) {
+          <label><input type="checkbox" [checked]="d.running" (change)="update('running', $any($event.target).checked)" /> Actif</label>
+        }
+      </td>
+      <td class="action">
+        <button type="button" class="btn btn-outline" [disabled]="busy()" (click)="cancel()">Annuler</button>
+        <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="save()">{{ busy() ? 'Envoi…' : all ? 'Appliquer' : 'Enregistrer' }}</button>
+      </td>
+    </tr>
+  }
+</ng-template>

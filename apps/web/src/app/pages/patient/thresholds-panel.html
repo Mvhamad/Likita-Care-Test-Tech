@@ -1,0 +1,54 @@
+<section class="panel" aria-labelledby="thresholds-title">
+  <header>
+    <h2 id="thresholds-title">Seuils d'alarme</h2>
+    @if (dirty()) {
+      <span class="preview"><span class="dot"></span>Aperçu non appliqué</span>
+    }
+  </header>
+
+  @for (row of rows(); track row.key) {
+    <div class="row">
+      <label [for]="row.id">{{ row.label }}</label>
+      @if (row.changed) {
+        <span class="was">actuel {{ row.was }}</span>
+      }
+      <span class="box" [class.changed]="row.changed">
+        <input
+          type="text"
+          inputmode="decimal"
+          [id]="row.id"
+          [value]="row.text"
+          placeholder="aucun"
+          (change)="set(row.key, $any($event.target).value)"
+        />
+        {{ row.unit }}
+      </span>
+      <div class="track">
+        <input
+          type="range"
+          [min]="row.min"
+          [max]="row.max"
+          [step]="row.step"
+          [value]="row.value ?? row.min"
+          [style.--fill]="row.fill + '%'"
+          [attr.aria-label]="row.label"
+          (input)="set(row.key, $any($event.target).value)"
+        />
+        @if (row.changed && row.wasPct !== null) {
+          <span class="tick" [style.left.%]="row.wasPct" aria-hidden="true"></span>
+        }
+      </div>
+    </div>
+  }
+
+  @if (invalid() ?? error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <button type="button" class="secondary" [disabled]="!dirty() || busy()" (click)="cancel()">Annuler</button>
+    <button type="button" class="primary" [disabled]="!dirty() || !!invalid() || busy()" (click)="apply.emit()">
+      {{ busy() ? 'Envoi…' : 'Appliquer' }}
+    </button>
+  </div>
+</section>

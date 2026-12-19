@@ -1,0 +1,190 @@
+@use 'tokens' as t;
+
+:host {
+  display: block;
+}
+
+.chart {
+  padding: t.$space-4 t.$space-6 t.$space-3;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: t.$radius-md;
+  box-shadow: t.$shadow-card;
+
+  &.alarmed {
+    border: 2px solid var(--color-alarm);
+  }
+}
+
+header {
+  display: flex;
+  gap: t.$space-8;
+  align-items: flex-start;
+  margin-bottom: t.$space-3;
+}
+
+.current {
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  .name {
+    font-size: t.$font-size-lg;
+    font-weight: t.$font-weight-semibold;
+  }
+  .reading {
+    margin-top: t.$space-1;
+    .vital-value {
+      font-size: 52px;
+    }
+  }
+}
+[data-parameter='spo2'] .reading {
+  color: var(--color-chart-spo2);
+}
+[data-parameter='temperature'] .reading {
+  color: var(--color-chart-temperature);
+}
+.alarmed .reading {
+  color: var(--color-alarm);
+}
+.unit {
+  font-size: t.$font-size-lg;
+  color: t.$color-text-muted;
+}
+
+.stats {
+  display: flex;
+  gap: t.$space-6;
+  margin: t.$space-4 0 0;
+  dt {
+    font-size: t.$font-size-sm;
+    color: t.$color-text-muted;
+  }
+  dd {
+    margin: 2px 0 0;
+    font-size: t.$font-size-lg;
+    font-weight: t.$font-weight-semibold;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 12px;
+  margin-left: auto;
+  font-size: t.$font-size-md;
+  font-weight: t.$font-weight-semibold;
+  border-radius: t.$radius-pill;
+  .dot {
+    width: 8px;
+    height: 8px;
+    background: currentColor;
+    border-radius: 50%;
+  }
+  &[data-tone='alarm'] {
+    color: #fff;
+    background: var(--color-alarm);
+  }
+  &[data-tone='ok'] {
+    color: var(--color-stable);
+    background: var(--color-stable-soft);
+  }
+  &[data-tone='none'] {
+    color: t.$color-text-muted;
+    background: var(--color-stopped-soft);
+  }
+}
+
+.plot {
+  position: relative;
+  svg {
+    display: block;
+    cursor: crosshair;
+  }
+}
+
+.zone.out {
+  fill: var(--color-alarm-soft);
+  opacity: 0.6;
+}
+.zone.normal {
+  fill: var(--color-stable-soft);
+}
+.grid {
+  stroke: var(--color-chart-grid);
+  &.vertical {
+    stroke-dasharray: 2 4;
+  }
+}
+.axis {
+  font-size: t.$font-size-sm;
+  fill: t.$color-text-muted;
+}
+.alarm-band {
+  fill: var(--color-alarm);
+  opacity: 0.1;
+}
+.alarm-line {
+  stroke: var(--color-alarm);
+  stroke-width: 1.5;
+}
+.alarm-flag {
+  fill: var(--color-alarm);
+}
+.threshold {
+  stroke: var(--color-chart-threshold);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart {
+  --line: var(--color-chart-spo2);
+  &[data-parameter='temperature'] {
+    --line: var(--color-chart-temperature);
+  }
+}
+.line {
+  stroke: var(--line);
+}
+.last {
+  fill: var(--line);
+}
+.cross {
+  stroke: var(--color-navy);
+  stroke-width: 1.5;
+}
+.hovered {
+  fill: #fff;
+  stroke: var(--line);
+  stroke-width: 2.5;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: t.$space-2 t.$space-3;
+  font-size: t.$font-size-md;
+  font-weight: t.$font-weight-semibold;
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--color-navy);
+  border-radius: t.$radius-sm;
+  transform: translate(-50%, calc(-100% - 12px));
+  &.flip {
+    transform: translate(-50%, 12px);
+  }
+  .time {
+    font-size: t.$font-size-sm;
+    font-weight: t.$font-weight-regular;
+  }
+}

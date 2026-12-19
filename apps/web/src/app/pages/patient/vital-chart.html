@@ -1,0 +1,74 @@
+<section class="chart" [class.alarmed]="alarmed()" [attr.data-parameter]="parameter()">
+  <header>
+    <div class="current">
+      <span class="name">{{ label() }}</span>
+      <span class="reading"><span class="vital-value">{{ currentText() }}</span> <span class="unit">{{ unit() }}</span></span>
+    </div>
+    <dl class="stats">
+      @for (item of statItems(); track item.label) {
+        <div>
+          <dt>{{ item.label }}</dt>
+          <dd>{{ item.value }}</dd>
+        </div>
+      }
+    </dl>
+    <span class="pill" [attr.data-tone]="status().tone"><span class="dot"></span>{{ status().label }}</span>
+  </header>
+
+  <div class="plot">
+    <svg
+      [attr.width]="width()"
+      [attr.height]="height"
+      role="img"
+      [attr.aria-label]="'Courbe ' + label() + ' sur ' + periodLabel()"
+      (mousemove)="onMove($event)"
+      (mouseleave)="hover.set(null)"
+    >
+      @let g = geometry();
+      @if (showNormal()) {
+        @for (zone of g.zones; track $index) {
+          <rect [attr.x]="pad.left" [attr.y]="zone.y" [attr.width]="g.right - pad.left" [attr.height]="zone.h" [attr.class]="'zone ' + zone.tone" />
+        }
+      }
+      @for (tick of g.yTicks; track $index) {
+        <line class="grid" [attr.x1]="pad.left" [attr.x2]="g.right" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+        <text class="axis" [attr.x]="pad.left - 8" [attr.y]="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+      }
+      @for (tick of g.xTicks; track $index) {
+        <line class="grid vertical" [attr.x1]="tick.x" [attr.x2]="tick.x" [attr.y1]="pad.top" [attr.y2]="g.bottom" />
+        <text class="axis" [attr.x]="tick.x" [attr.y]="height - 6" [attr.text-anchor]="tick.anchor">{{ tick.label }}</text>
+      }
+      @if (showMarkers()) {
+        @for (m of g.markers; track $index) {
+          <rect class="alarm-band" [attr.x]="m.x" [attr.y]="pad.top" [attr.width]="m.w" [attr.height]="g.bottom - pad.top" />
+          @if (m.startsInside) {
+            <line class="alarm-line" [attr.x1]="m.x" [attr.x2]="m.x" [attr.y1]="pad.top" [attr.y2]="g.bottom" />
+            <path class="alarm-flag" [attr.d]="'M' + (m.x - 5) + ' ' + pad.top + 'h10l-5 7z'" />
+          }
+        }
+      }
+      @for (ty of g.thresholdYs; track $index) {
+        <line class="threshold" [attr.x1]="pad.left" [attr.x2]="g.right" [attr.y1]="ty" [attr.y2]="ty" />
+      }
+      <path class="line" [attr.d]="g.path" />
+      @if (g.last) {
+        <circle class="last" [attr.cx]="g.last.x" [attr.cy]="g.last.y" r="4.5" />
+      }
+      @if (tooltip(); as tip) {
+        <line class="cross" [attr.x1]="tip.crossX" [attr.x2]="tip.crossX" [attr.y1]="pad.top" [attr.y2]="g.bottom" />
+        @if (tip.point) {
+          <circle class="hovered" [attr.cx]="tip.point.x" [attr.cy]="tip.point.y" r="6" />
+        }
+      }
+    </svg>
+    @if (tooltip(); as tip) {
+      @if (tip.point) {
+        <div class="tooltip" [style.left.px]="tip.point.x" [style.top.px]="tip.point.y" [class.flip]="tip.point.y < 90">
+          @for (line of tip.lines; track $index) {
+            <span [class.time]="$first">{{ line }}</span>
+          }
+        </div>
+      }
+    }
+  </div>
+</section>
