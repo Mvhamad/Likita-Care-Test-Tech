@@ -1,0 +1,83 @@
+// Design tokens of the provided mockups (light theme).
+// Use them in a component: @use 'tokens' as t;  then  color: t.$color-primary;
+// At runtime they are also available as CSS variables (see _theme.scss): var(--color-primary)
+
+// Brand
+$color-primary: #0b5ed7;
+$color-primary-hover: #094db0;
+$color-primary-soft: #e7f0fc;
+$color-navy: #0e1f3a; // header, titles
+
+// Surfaces and text
+$color-bg: #f4f7fb;
+$color-surface: #ffffff;
+$color-border: #dce3ec;
+$color-text: #0e1f3a;
+$color-text-muted: #5a6b82;
+
+// Monitor and alarm states (never rely on color alone: add an icon and a label)
+$color-stable: #1e8e5a;
+$color-stable-soft: #e6f4ed;
+$color-alarm: #d0302f; // critical alarm
+$color-alarm-soft: #fbe9e9;
+$color-technical: #d98d00; // technical alarm (probe disconnected)
+$color-technical-soft: #fdf3e0;
+$color-stopped: #8a96a8; // monitor stopped
+$color-stopped-soft: #eef1f5;
+
+// Charts
+$color-chart-spo2: #0a8bb3;
+$color-chart-temperature: #5b5bd6;
+$color-chart-threshold: #d0302f;
+$color-chart-grid: #e8edf3;
+
+// Typography
+$font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+$font-family-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+$font-size-xs: 12px;
+$font-size-sm: 13px;
+$font-size-md: 14px;
+$font-size-lg: 16px;
+$font-size-xl: 20px;
+$font-size-2xl: 24px;
+$font-size-vital: 40px; // big SpO2 / temperature values
+$font-weight-regular: 400;
+$font-weight-semibold: 600;
+$font-weight-bold: 700;
+
+// Spacing (4 px grid), radius, shadow
+$space-1: 4px;
+$space-2: 8px;
+$space-3: 12px;
+$space-4: 16px;
+$space-6: 24px;
+$space-8: 32px;
+$radius-sm: 6px;
+$radius-md: 10px;
+$radius-pill: 999px;
+$shadow-card: 0 1px 2px rgba(14, 31, 58, 0.06), 0 2px 8px rgba(14, 31, 58, 0.06);
+
+// Every color token, used to generate the CSS variables
+$colors: (
+  'primary': $color-primary,
+  'primary-hover': $color-primary-hover,
+  'primary-soft': $color-primary-soft,
+  'navy': $color-navy,
+  'bg': $color-bg,
+  'surface': $color-surface,
+  'border': $color-border,
+  'text': $color-text,
+  'text-muted': $color-text-muted,
+  'stable': $color-stable,
+  'stable-soft': $color-stable-soft,
+  'alarm': $color-alarm,
+  'alarm-soft': $color-alarm-soft,
+  'technical': $color-technical,
+  'technical-soft': $color-technical-soft,
+  'stopped': $color-stopped,
+  'stopped-soft': $color-stopped-soft,
+  'chart-spo2': $color-chart-spo2,
+  'chart-temperature': $color-chart-temperature,
+  'chart-threshold': $color-chart-threshold,
+  'chart-grid': $color-chart-grid,
+);

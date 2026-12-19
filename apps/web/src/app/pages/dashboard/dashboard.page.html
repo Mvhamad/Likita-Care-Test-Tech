@@ -1,0 +1,15 @@
+<section class="status" [attr.data-state]="apiState()">
+  @switch (apiState()) {
+    @case ('loading') { <span>Connexion au serveur…</span> }
+    @case ('online') { <span>Serveur connecté</span> }
+    @case ('degraded') { <span>Service dégradé</span> }
+    @case ('offline') {
+      <span>Un incident est survenu, réessayez plus tard ou contactez le support.</span>
+    }
+  }
+</section>
+
+<section class="monitors">
+  <h2>Moniteurs</h2>
+  <p class="empty">Aucun moniteur connecté pour le moment.</p>
+</section>

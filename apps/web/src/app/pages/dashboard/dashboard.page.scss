@@ -1,0 +1,13 @@
+@use 'tokens' as t;
+
+.status {
+  display: inline-block;
+  margin-bottom: t.$space-6;
+  padding: t.$space-2 t.$space-3;
+  border-radius: t.$radius-sm;
+  background: var(--color-stopped-soft);
+  &[data-state='online'] { background: var(--color-stable-soft); color: var(--color-stable); }
+  &[data-state='degraded'], &[data-state='offline'] { background: var(--color-technical-soft); }
+}
+.monitors h2 { margin-top: 0; }
+.empty { color: var(--color-text-muted); }

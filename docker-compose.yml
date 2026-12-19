@@ -1,0 +1,33 @@
+# Local environment: PostgreSQL + monitor simulator (MQTT broker included).
+# The API and the web app run on your machine: npm run dev
+#   docker compose up -d     start everything
+#   npm run check-env        check that everything answers
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-starter}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-starter}
+      POSTGRES_DB: ${DB_NAME:-starter}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  simulator:
+    image: ${SIMULATOR_IMAGE:-likitacare/vitals-monitor-simulator:1.0.0}
+    restart: unless-stopped
+    ports:
+      - "1883:1883" # MQTT over TCP
+      - "${MQTT_WS_PORT:-9001}:9001" # MQTT over WebSocket (Windows may reserve 9001: set MQTT_WS_PORT in .env)
+      - "8080:8080" # HTTP: /health, /monitors
+    # The image has its own healthcheck on GET /health.
+
+volumes:
+  db-data:

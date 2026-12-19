@@ -1,0 +1,37 @@
+@use 'tokens' as t;
+
+// CSS variables for every token, plus a minimal base. Free to change or replace.
+:root {
+  @each $name, $value in t.$colors {
+    --color-#{$name}: #{$value};
+  }
+  --font-family: #{t.$font-family};
+  --font-family-mono: #{t.$font-family-mono};
+  --radius-sm: #{t.$radius-sm};
+  --radius-md: #{t.$radius-md};
+  --radius-pill: #{t.$radius-pill};
+  --shadow-card: #{t.$shadow-card};
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-family);
+  font-size: t.$font-size-md;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+// Vital values: tabular figures so digits do not jump when they change 5 times per second
+.vital-value {
+  font-size: t.$font-size-vital;
+  font-weight: t.$font-weight-bold;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}

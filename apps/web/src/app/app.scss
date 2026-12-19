@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  font-family: system-ui, sans-serif;
+  background: #f5f7fa;
+  color: #1f2933;
+}
+.topbar {
+  padding: 1rem 1.5rem;
+  background: #0b4f6c;
+  color: #fff;
+  h1 { margin: 0; font-size: 1.25rem; }
+}
+.content { padding: 1.5rem; }
